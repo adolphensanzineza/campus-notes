@@ -1,4 +1,28 @@
+
+# Node.js dependencies
 node_modules/
+
+# Application data
 data/
-*.log
+
+# Git internal directory
+.git/
+
+# Test files and folders
+test/
+tests/
+*.test.js
+*.spec.js
+
+# Semgrep
+.semgrep/
+.semgrepignore
+
+# Environment files
 .env
+.env.*
+!.env.example
+
+# Markdown files
+*.md
+
