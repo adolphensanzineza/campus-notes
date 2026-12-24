@@ -1,4 +1,18 @@
+# Node.js dependencies
 node_modules/
+
+# Application data and backups
 data/
-*.log
+backup-data/
+
+# Git internal directory
+.git/
+
+# Environment files
 .env
+.env.*
+!.env.example
+
+# Semgrep
+.semgrep/
+.semgrepignore
