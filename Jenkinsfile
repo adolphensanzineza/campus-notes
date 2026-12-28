@@ -9,11 +9,11 @@ pipeline {
     environment {
         SESSION_SECRET = 'ci-only-test-secret-not-for-production'
         IMAGE_NAME = 'campus-notes'
+        DOCKERHUB_REPO = 'nsanzineza/campus-notes'
     }
 
     stages {
 
-        // STAGE 1: CHECKOUT SOURCE CODE
         stage('Checkout') {
             steps {
                 echo 'Checking out Campus Notes source code'
@@ -21,72 +21,73 @@ pipeline {
             }
         }
 
-        // STAGE 2: CHECK NODE AND NPM
         stage('Check Environment') {
             steps {
-                echo 'Checking Node.js and npm versions'
-
                 sh 'node --version'
                 sh 'npm --version'
-
-                echo 'Checking Docker availability'
                 sh 'docker version'
             }
         }
 
-        // STAGE 3: INSTALL DEPENDENCIES
         stage('Install Dependencies') {
             steps {
-                echo 'Installing Node.js dependencies'
-
                 sh 'npm ci'
             }
         }
 
-        // STAGE 4: RUN AUTOMATED TESTS
-        stage('Test') {
+        stage('Unit Tests') {
             steps {
-                echo 'Running Campus Notes automated tests'
-
                 sh 'npm test'
             }
         }
 
-        // STAGE 5: BUILD DOCKER IMAGE
         stage('Build Docker Image') {
             steps {
-                echo 'Building Campus Notes Docker image'
-
-                sh 'docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} -t ${IMAGE_NAME}:latest .'
+                sh '''
+                    docker build \
+                      -t ${DOCKERHUB_REPO}:${BUILD_NUMBER} \
+                      -t ${DOCKERHUB_REPO}:latest .
+                '''
             }
         }
 
-        // STAGE 6: VERIFY DOCKER IMAGE
         stage('Verify Docker Image') {
             steps {
-                echo 'Verifying Docker image'
+                sh 'docker image inspect ${DOCKERHUB_REPO}:${BUILD_NUMBER}'
+            }
+        }
 
-                sh 'docker image inspect ${IMAGE_NAME}:${BUILD_NUMBER}'
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKER_TOKEN" | docker login \
+                          --username "$DOCKER_USER" \
+                          --password-stdin
 
-                sh 'docker images ${IMAGE_NAME}'
+                        docker push ${DOCKERHUB_REPO}:${BUILD_NUMBER}
+                        docker push ${DOCKERHUB_REPO}:latest
+
+                        docker logout
+                    '''
+                }
             }
         }
     }
 
     post {
-
         success {
-            echo '======================================'
             echo 'CAMPUS NOTES PIPELINE SUCCESSFUL!'
-            echo 'Tests passed and Docker image built.'
-            echo '======================================'
+            echo 'Tests passed, Docker image built and pushed.'
         }
 
         failure {
-            echo '======================================'
-            echo 'PIPELINE FAILED!'
-            echo 'Check Console Output for errors.'
-            echo '======================================'
+            echo 'PIPELINE FAILED! Check Console Output.'
         }
 
         always {
